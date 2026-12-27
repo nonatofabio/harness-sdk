@@ -512,6 +512,7 @@ def test_root_exports_match_the_spec_table():
         "ShellConfig",
         "ProgrammaticToolCallerConfig",
         "SubagentConfig",
+        "PersistentConfig",
         "SessionConfig",
         "MemoryConfig",
         "ContextManagerConfig",

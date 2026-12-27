@@ -61,7 +61,7 @@ dev = [
     "pytest-asyncio>=0.24.0,<1.0.0",
     "ruff>=0.16.0,<0.17.0",
     "tomli>=2.0.0,<3.0.0; python_version < '3.11'",
-    "strands-agents[openai,anthropic,gemini,ollama,litellm]",
+    "strands-agents[openai,anthropic,gemini,ollama,litellm,cost-estimator]",
     "openai>=2.0.0,<3.0.0",
     # The MCP test fixtures use mcp v1's FastMCP API; the SDK allows mcp 2.x, which renamed it.
     # Pin v1 for tests (within the SDK's supported range) until the fixtures migrate.

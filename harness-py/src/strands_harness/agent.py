@@ -37,7 +37,7 @@ from strands_harness.options import (
     _sanitize_session_id,
     _session_config,
 )
-from strands_harness.plugins import EnvironmentContext, Todos
+from strands_harness.plugins import EnvironmentContext, Persistent, Todos
 from strands_harness.prompt import build_system_prompt
 from strands_harness.telemetry import setup_telemetry
 from strands_harness.tools import (
@@ -57,6 +57,7 @@ from strands_harness.types.agent import (
     ContextManagerOption,
     Effort,
     MemoryConfig,
+    PersistentConfig,
     SessionConfig,
 )
 
@@ -157,6 +158,25 @@ def _skills_plugin(skills: bool | SkillSources | AgentSkills | None) -> AgentSki
     if isinstance(skills, list) and not skills:
         return None
     return AgentSkills(skills=skills)
+
+
+def _persistent_plugin(persistent: bool | PersistentConfig | Persistent | None) -> Persistent | None:
+    """The persistent-mode plugin for ``persistent``: the defaults (``True``), a config mapping, or the instance."""
+    if persistent is None or persistent is False:
+        return None
+    if isinstance(persistent, Persistent):
+        return persistent
+    if persistent is True:
+        return Persistent()
+    if not isinstance(persistent, Mapping):
+        raise ValueError(
+            f"persistent must be a bool, a PersistentConfig mapping, or a Persistent instance, got {persistent!r}."
+        )
+    unknown = sorted(str(key) for key in persistent if key not in PersistentConfig.__annotations__)
+    if unknown:
+        allowed = ", ".join(sorted(PersistentConfig.__annotations__))
+        raise ValueError(f"persistent contains unknown keys: {', '.join(unknown)}. Allowed: {allowed}.")
+    return Persistent(**persistent)
 
 
 def _has_skills(plugins: list[Any]) -> bool:
@@ -262,6 +282,7 @@ def create_harness(
     memory: bool | MemoryConfig | MemoryManager | None = True,
     builtin_plugins: list[BuiltinPluginName] | None = None,
     interventions: InterventionsOption = None,
+    persistent: bool | PersistentConfig | Persistent | None = None,
     **agent_kwargs: Any,
 ) -> Agent:
     """Build a preconfigured Strands agent with the harness's defaults enabled.
@@ -393,6 +414,15 @@ def create_harness(
             ``HumanInTheLoop``/``CedarAuthorization`` instance for full control, or a list layering a
             Cedar policy with one human gate. Sugar over the SDK's handlers; a ``subagent`` child
             inherits the policy so a delegate cannot bypass it.
+        persistent: Persistent mode, off by default. The agent keeps working on its task until it calls
+            ``finish``, its deadline passes, or its dollar budget is spent: when the model ends a turn early, the
+            harness resumes it with the time and money left, and it checks both before each model call. The
+            model gets ``clock``, ``wait`` and ``finish`` tools and a reminder of the time and money left before
+            each model call. ``True`` runs for up to 24 hours with no dollar limit; a ``PersistentConfig``
+            mapping sets the ``deadline`` (``"45m"``, ``"24h"`` or a fixed time), ``budget_usd`` (needs
+            ``strands-agents[cost-estimator]``), ``prices``, ``wrap_up`` and ``max_idle_turns``; a
+            ``Persistent`` instance is used verbatim, and its ``report``, ``send`` and ``extend`` read, steer
+            and extend a running run. A ``subagent`` delegate does not inherit it.
     """
     setup_telemetry()
 
@@ -501,6 +531,10 @@ def create_harness(
             all_plugins.append(skills_plugin)
 
     all_plugins.extend(_select_builtin_plugins(builtin_plugins, all_plugins))
+    # Not in ``parent_config``: a delegate finishes its subtask normally, under the parent's deadline checks.
+    persistent_plugin = _persistent_plugin(persistent)
+    if persistent_plugin is not None:
+        all_plugins.append(persistent_plugin)
     harness_plugins = all_plugins[len(consumer_plugins) :]
 
     # Memory is built from ``memory`` when on and nothing explicit was given. A ``MemoryManager``
