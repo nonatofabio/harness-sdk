@@ -441,6 +441,25 @@ The harness ships two built-in feature plugins. `environment` is on by default; 
 create_harness(builtin_plugins=[])              # no built-in plugins
 ```
 
+## Working until a deadline
+
+Persistent mode turns one call into a long run with a time budget and a dollar budget. The agent keeps
+working until it calls `finish`, its deadline passes, or its budget is spent. When the model ends a turn
+early, the harness resumes it with the time and money left. The model gets `clock`, `wait` and `finish`
+tools, and near the end it is told to wrap up.
+
+```python
+from strands_harness import create_harness
+from strands_harness.plugins import Persistent
+
+persistent = Persistent(deadline="6h", budget_usd=20)  # budget_usd needs strands-agents[cost-estimator]
+agent = create_harness(persistent=persistent)
+agent("Reproduce the benchmark in ./bench, then try to beat its best score")
+print(persistent.report(agent))  # status, summary, spend, deadline
+```
+
+See [docs/persistent.md](docs/persistent.md) for the settings, steering a running run, and its limits.
+
 ## Tracing
 
 The SDK instruments the agent: the model loop, tool calls, and subagent delegation all emit

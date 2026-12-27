@@ -8,12 +8,18 @@ around ``create_harness`` can be typed the same way.
 
 from __future__ import annotations
 
-from typing import Literal
+from collections.abc import Sequence
+from datetime import datetime
+from typing import TYPE_CHECKING, Literal
 
 from strands.context_manager import ContextManager, ContextManagerConfig
 from strands.memory import MemoryStore
 from strands.models import Model, ModelRouter
 from typing_extensions import TypedDict
+
+if TYPE_CHECKING:
+    # The cost estimator needs the optional genai-prices package, so its type is imported for checkers only.
+    from strands.vended_plugins.cost_estimator import ModelPrice
 
 Effort = Literal["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"]
 """Reasoning effort for the resolved model.
@@ -182,6 +188,25 @@ A strategy name (``"auto"`` or ``"agentic"``), a :class:`ContextManagerConfig` m
 turn context management off.
 """
 
+
+class PersistentConfig(TypedDict, total=False):
+    """Settings for ``create_harness(persistent=...)``: the keyword arguments of ``strands_harness.plugins.Persistent``.
+
+    Attributes:
+        deadline: How long a run may take (seconds, or ``"45m"``, ``"24h"``), or a fixed end with a time zone.
+        budget_usd: The most a run may spend, estimated at list prices.
+        prices: ``ModelPrice`` records that take precedence over the list prices.
+        wrap_up: How long before the deadline the model is told to wrap up.
+        max_idle_turns: Turns in a row with no tool call before the run ends as stalled.
+    """
+
+    deadline: float | str | datetime
+    budget_usd: float
+    prices: Sequence[ModelPrice]
+    wrap_up: float | str
+    max_idle_turns: int
+
+
 __all__ = [
     "BuiltinPluginName",
     "BuiltinToolName",
@@ -190,6 +215,7 @@ __all__ = [
     "ContextManagerOption",
     "Effort",
     "MemoryConfig",
+    "PersistentConfig",
     "ProgrammaticToolCallerConfig",
     "SessionConfig",
     "ReadConfig",

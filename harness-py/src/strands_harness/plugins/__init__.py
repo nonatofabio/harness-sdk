@@ -5,6 +5,7 @@ candidate to port into the core SDK later; keep them minimal and SDK-idiomatic.
 """
 
 from strands_harness.plugins.environment import EnvironmentContext
+from strands_harness.plugins.persistent import Persistent, PersistentReport, PersistentStatus
 from strands_harness.plugins.todos import TodoItem, Todos
 
-__all__ = ["EnvironmentContext", "TodoItem", "Todos"]
+__all__ = ["EnvironmentContext", "Persistent", "PersistentReport", "PersistentStatus", "TodoItem", "Todos"]
